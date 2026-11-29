@@ -6,6 +6,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git rclone ca-c
 WORKDIR /app
 RUN git clone https://github.com/leonboe1/GoogleFindMyTools vendor/GoogleFindMyTools \
  && git -C vendor/GoogleFindMyTools checkout "$GFMT_COMMIT"
+# Apply the same vendor patches that setup.sh applies for non-Docker installs.
+COPY vendor-patches vendor-patches
+RUN for p in /app/vendor-patches/*.patch; do git -C vendor/GoogleFindMyTools apply "$p"; done
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt -r vendor/GoogleFindMyTools/requirements.txt
 

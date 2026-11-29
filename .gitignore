@@ -5,6 +5,11 @@ vendor/
 __pycache__/
 *.pyc
 
+# Local backups and secrets must never be committed
+backups/
+.env
+*.log
+
 # Android
 android/.gradle/
 android/build/
