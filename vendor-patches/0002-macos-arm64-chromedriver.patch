@@ -1,0 +1,25 @@
+diff --git a/chrome_driver.py b/chrome_driver.py
+index 6d71ec2..74765ce 100644
+--- a/chrome_driver.py
++++ b/chrome_driver.py
+@@ -8,6 +8,20 @@ import shutil
+ import platform
+ import time
+ 
++# undetected_chromedriver only downloads chromedriver-mac-x64 on macOS, which
++# fails on Apple Silicon ("Bad CPU type in executable"). Chrome for Testing
++# publishes chromedriver-mac-arm64, so remap the platform name on arm64 Macs.
++if platform.system() == "Darwin" and platform.machine() == "arm64":
++    _orig_set_platform_name = uc.Patcher._set_platform_name
++
++    def _set_platform_name_arm64(self):
++        _orig_set_platform_name(self)
++        if getattr(self, "platform_name", "") == "mac-x64":
++            self.platform_name = "mac-arm64"
++
++    uc.Patcher._set_platform_name = _set_platform_name_arm64
++
++
+ def find_chrome():
+     """Find Chrome executable using known paths and system commands."""
+     possiblePaths = [
