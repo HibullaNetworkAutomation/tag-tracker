@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
@@ -12,7 +13,8 @@ from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import backup, db, poller
-from .config import COOKIE_SECURE, POLL_MINUTES, POLLING_ENABLED, ROOT, SECRET_KEY, SESSION_DAYS
+from .config import (COOKIE_SECURE, DATA_DIR, GOOGLE_SECRETS_PATH, POLL_MINUTES,
+                     POLLING_ENABLED, ROOT, SECRET_KEY, SESSION_DAYS)
 
 WEB_DIR = ROOT / "web"
 
@@ -83,7 +85,7 @@ def me(user: str = Depends(require_user)):
 
 # ---------- data ----------
 
-_GUARD_FILE = ROOT / "data" / "guard.flag"
+_GUARD_FILE = DATA_DIR / "guard.flag"
 
 
 def _guard_get() -> bool:
@@ -198,7 +200,25 @@ def login_page():
 
 @app.get("/health")
 def health():
-    return {"ok": True}
+    # Lightweight status for monitoring: no secrets are exposed, only booleans
+    # and timestamps. Read the secrets file directly to avoid importing the
+    # whole GoogleFindMyTools stack on every healthcheck.
+    google = {"signed_in": False, "unlocked": False}
+    try:
+        if GOOGLE_SECRETS_PATH.exists():
+            secrets = json.loads(GOOGLE_SECRETS_PATH.read_text())
+            google = {"signed_in": bool(secrets.get("aas_token")),
+                      "unlocked": bool(secrets.get("shared_key"))}
+    except Exception:
+        pass
+    p = poller.status
+    return {
+        "ok": True,
+        "google": google,
+        "poller": {"running": p["running"], "last_run": p["last_run"],
+                   "last_error": p["last_error"], "next_run": p["next_run"]},
+        "locations": db.location_count(),
+    }
 
 
 app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")

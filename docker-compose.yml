@@ -14,6 +14,9 @@ services:
       TT_COOKIE_SECURE: "0"
       # Google Drive backup (see README). Leave empty to disable.
       TT_RCLONE_REMOTE: ""
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    read_only: true
     tmpfs:
       - /tmp
     security_opt:
