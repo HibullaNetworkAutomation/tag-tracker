@@ -1,14 +1,16 @@
 diff --git a/chrome_driver.py b/chrome_driver.py
-index 6d71ec2..74765ce 100644
+index 6d71ec2..4003c34 100644
 --- a/chrome_driver.py
 +++ b/chrome_driver.py
-@@ -8,6 +8,20 @@ import shutil
+@@ -8,6 +8,30 @@ import shutil
  import platform
  import time
  
 +# undetected_chromedriver only downloads chromedriver-mac-x64 on macOS, which
 +# fails on Apple Silicon ("Bad CPU type in executable"). Chrome for Testing
 +# publishes chromedriver-mac-arm64, so remap the platform name on arm64 Macs.
++# Additionally, uc's binary patching invalidates the code signature, so macOS
++# kills the driver with SIGKILL; re-sign it adhoc after every patch.
 +if platform.system() == "Darwin" and platform.machine() == "arm64":
 +    _orig_set_platform_name = uc.Patcher._set_platform_name
 +
@@ -18,6 +20,14 @@ index 6d71ec2..74765ce 100644
 +            self.platform_name = "mac-arm64"
 +
 +    uc.Patcher._set_platform_name = _set_platform_name_arm64
++
++    _orig_patch_exe = uc.Patcher.patch_exe
++
++    def _patch_exe_and_resign(self):
++        _orig_patch_exe(self)
++        os.system('codesign --sign - --force "%s" >/dev/null 2>&1' % self.executable_path)
++
++    uc.Patcher.patch_exe = _patch_exe_and_resign
 +
 +
  def find_chrome():
