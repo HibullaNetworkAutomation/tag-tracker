@@ -34,8 +34,12 @@
       b.innerHTML = '◎'; b.title = 'Center on tag';
       L.DomEvent.on(b, 'click', (ev) => {
         L.DomEvent.stop(ev);
-        const d = devices.find((x) => x.id === deviceId);
+        const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId);
         if (d && d.last_lat != null) map.setView([d.last_lat, d.last_lon], 16);
+        else if (deviceId === ALL) {
+          const lls = devices.filter((x) => x.last_lat != null).map((x) => [x.last_lat, x.last_lon]);
+          if (lls.length) map.fitBounds(L.latLngBounds(lls).pad(0.3), { maxZoom: 15 });
+        }
       });
       return b;
     },
@@ -43,8 +47,32 @@
   map.addControl(new Recenter());
 
   const layers = { track: L.layerGroup().addTo(map), points: L.layerGroup().addTo(map), live: L.layerGroup().addTo(map), play: L.layerGroup().addTo(map) };
+  const ALL = '*';
   let devices = [], deviceId = store.get('device'), range = { h: store.get('range') || '168' };
   let points = [], fitted = false, playTimer = null;
+
+  // Per-tag emoji icons, matched against the device name (case-insensitive).
+  const ICON_RULES = [
+    ['car', '🚗'], ['samoch', '🚗'], ['vehicle', '🚗'], ['auto', '🚗'],
+    ['key', '🔑'], ['klucz', '🔑'],
+    ['phone', '📱'], ['telefon', '📱'], ['iphone', '📱'],
+    ['bike', '🚲'], ['rower', '🚲'], ['motor', '🏍️'],
+    ['dog', '🐕'], ['pies', '🐕'], ['cat', '🐈'], ['kot', '🐈'],
+    ['bag', '🎒'], ['backpack', '🎒'], ['luggage', '🧳'], ['wallet', '👛'], ['portfel', '👛'],
+  ];
+  function iconFor(d) {
+    const n = (d.name || '').toLowerCase();
+    for (const [k, e] of ICON_RULES) if (n.includes(k)) return e;
+    return '📍';
+  }
+  function tagIcon(d) {
+    return L.divIcon({
+      className: 'tag-icon',
+      html: `<div class="tag-emoji" style="border-color:${d.color || '#2563eb'}">${iconFor(d)}</div>`,
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+    });
+  }
 
   // Runs against either the web server (fetch) or, inside the Android app, the Native bridge.
   const NATIVE = window.Native;
@@ -112,10 +140,13 @@
     const res = await data.devices();
     devices = res.devices;
     const sel = $('device');
-    sel.innerHTML = devices.length ? devices.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')
+    sel.innerHTML = devices.length
+      ? `<option value="${ALL}">All tags</option>` + devices.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')
       : '<option value="">No tags yet – waiting for first check</option>';
-    if (!devices.find((d) => d.id === deviceId)) deviceId = devices[0]?.id || null;
+    const valid = devices.length > 0 && (deviceId === ALL || devices.some((d) => d.id === deviceId));
+    if (!valid) deviceId = devices[0]?.id || null;
     if (deviceId) sel.value = deviceId;
+    syncModeUI();
     renderLatest();
     const p = res.poller;
     $('pollStatus').textContent = !p.enabled ? 'Automatic checking is off on this server.'
@@ -174,10 +205,40 @@
     }
   }
 
+  // Buttons that act on a single tag are disabled while "All tags" is selected.
+  function syncModeUI() {
+    const all = deviceId === ALL;
+    ['locate', 'ring', 'share', 'rename', 'csv', 'gpx'].forEach((id) => {
+      const el = $(id); if (el) el.disabled = all;
+    });
+  }
+
   function renderLatest() {
-    const d = devices.find((x) => x.id === deviceId);
     const el = $('latest');
     layers.live.clearLayers();
+    if (deviceId === ALL) {
+      const sorted = [...devices].sort((a, b) => (b.last_ts || 0) - (a.last_ts || 0));
+      el.innerHTML = `<b>All tags</b><br><span class="muted">${devices.length} trackers</span><br>`
+        + sorted.map((d) => {
+          const seen = d.last_ts == null ? 'no locations yet'
+            : `${fmt(d.last_ts)} (${ago(d.last_ts)})`;
+          const ll = d.last_lat != null ? `${d.last_lat.toFixed(5)}, ${d.last_lon.toFixed(5)}` : '';
+          return `<span class="tag-line"><span class="tag-dot" style="background:${d.color || '#2563eb'}"></span>`
+            + `<b>${esc(d.name)}</b><br><span class="muted small">${seen}${ll ? ' · ' + ll : ''}</span></span>`;
+        }).join('<br>');
+      sorted.forEach((d) => {
+        if (d.last_lat == null) return;
+        const ll = [d.last_lat, d.last_lon];
+        if (d.last_accuracy) L.circle(ll, { radius: d.last_accuracy, color: d.color, weight: 1, fillOpacity: 0.12 }).addTo(layers.live);
+        L.marker(ll, { icon: tagIcon(d) })
+          .bindPopup(`<div class="popup"><b>${esc(d.name)} – latest</b>${fmt(d.last_ts)}<br>`
+            + `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${d.last_lat},${d.last_lon}">Open in Maps</a>`
+            + ` · <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.last_lat},${d.last_lon}">Directions</a></div>`)
+          .addTo(layers.live);
+      });
+      return;
+    }
+    const d = devices.find((x) => x.id === deviceId);
     if (!d) { el.innerHTML = '<span class="muted">No tag selected.</span>'; return; }
     if (d.last_ts == null) {
       el.innerHTML = `<b>${esc(d.name)}</b><br><span class="muted">No locations stored yet.</span>`
@@ -195,7 +256,7 @@
     });
     const ll = [d.last_lat, d.last_lon];
     if (d.last_accuracy) L.circle(ll, { radius: d.last_accuracy, color: d.color, weight: 1, fillOpacity: 0.12 }).addTo(layers.live);
-    L.circleMarker(ll, { radius: 9, color: '#fff', weight: 3, fillColor: d.color, fillOpacity: 1 })
+    L.marker(ll, { icon: tagIcon(d) })
       .bindPopup(`<div class="popup"><b>${esc(d.name)} – latest</b>${fmt(d.last_ts)}<br>`
         + `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${d.last_lat},${d.last_lon}">Open in Maps</a>`
         + ` · <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.last_lat},${d.last_lon}">Directions</a></div>`)
@@ -203,9 +264,47 @@
   }
 
   // ---------- history ----------
+  async function loadHistoryAll(start, end) {
+    points = [];
+    renderStats();
+    const allLl = [];
+    const showPts = $('showPoints').checked;
+    await Promise.all(devices.map(async (d) => {
+      try {
+        const res = await data.history(d.id, start, end);
+        const pts = (res.points || []).filter((p) => p.lat != null);
+        const color = d.color || '#2563eb';
+        const lls = pts.map((p) => [p.lat, p.lon]);
+        if (lls.length > 1) L.polyline(lls, { color, weight: 3, opacity: 0.75 }).addTo(layers.track);
+        if (showPts) {
+          pts.forEach((p) => {
+            L.circleMarker([p.lat, p.lon], { radius: 3, color, weight: 1, fillColor: '#fff', fillOpacity: 0.9 })
+              .bindPopup(`<div class="popup"><b>${esc(d.name)}</b> ${fmt(p.ts)}${p.accuracy ? ` ± ${Math.round(p.accuracy)} m<br>` : '<br>'}`
+                + `${p.is_own_report ? 'Reported by your own phone' : 'Reported by Find Hub network'}<br>`
+                + `<span class="muted">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span></div>`)
+              .addTo(layers.points);
+          });
+        }
+        allLl.push(...lls);
+      } catch (e) { console.error(`history ${d.id}:`, e); }
+    }));
+    if (!fitted) {
+      if (allLl.length) map.fitBounds(L.latLngBounds(allLl).pad(0.15), { maxZoom: 16 });
+      fitted = true;
+    }
+    const scrub = $('scrub');
+    scrub.max = 0; scrub.value = 0;
+    $('scrubLabel').innerHTML = '&nbsp;';
+  }
+
   async function loadHistory() {
     stopPlay();
     layers.track.clearLayers(); layers.points.clearLayers(); layers.play.clearLayers();
+    if (deviceId === ALL) {
+      const [s, e] = currentRange();
+      await loadHistoryAll(s, e);
+      return;
+    }
     if (!deviceId) { points = []; renderStats(); return; }
     const [start, end] = currentRange();
     const res = await data.history(deviceId, start, end);
@@ -236,6 +335,10 @@
   }
 
   function renderStats() {
+    if (deviceId === ALL) {
+      $('stats').innerHTML = '<div class="stat"><div class="v">All tags</div><div class="k">stats are per-tag</div></div>';
+      return;
+    }
     let dist = 0;
     for (let i = 1; i < points.length; i++) dist += km(points[i - 1], points[i]);
     const span = points.length ? points[points.length - 1].ts - points[0].ts : 0;
@@ -300,6 +403,7 @@
     const d = devices.find((x) => x.id === e.target.value);
     if (d && d.locked) { openLicense(); e.target.value = deviceId; return; }
     deviceId = e.target.value; store.set('device', deviceId); fitted = false;
+    syncModeUI();
     renderLatest(); loadHistory().catch(alert);
   });
   $('showPoints').addEventListener('change', () => loadHistory().catch(alert));
@@ -309,7 +413,7 @@
     catch (e) { alert(e.message); }
   });
   const download = (f) => {
-    if (!deviceId) return;
+    if (!deviceId || deviceId === ALL) return;
     if (!licensed) { openLicense(); return; }
     const [start, end] = currentRange();
     if (NATIVE) NATIVE.export(deviceId, start, end, f);
@@ -319,7 +423,7 @@
   $('gpx').addEventListener('click', () => download('gpx'));
 
   async function locateNow() {
-    if (!deviceId) return;
+    if (!deviceId || deviceId === ALL) return;
     const btn = $('locate');
     btn.disabled = true; btn.textContent = '📍 Locating…';
     $('pollStatus').textContent = 'Asking the tag for its current location…';
@@ -347,12 +451,12 @@
   });
   $('locate').addEventListener('click', locateNow);
   $('ring').addEventListener('click', async () => {
-    if (!deviceId) return;
+    if (!deviceId || deviceId === ALL) return;
     try { await data.sound(deviceId); $('pollStatus').textContent = 'Ringing the tag…'; }
     catch (e) { alert(e.message); }
   });
   $('share').addEventListener('click', async () => {
-    const d = devices.find((x) => x.id === deviceId);
+    const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId);
     if (!d || d.last_lat == null) { alert('No location yet to share.'); return; }
     const addr = await addressFor(d.last_lat, d.last_lon);
     const text = `${d.name} — last seen ${fmt(d.last_ts)}\n${addr ? addr + '\n' : ''}`
@@ -362,7 +466,7 @@
     else { try { await navigator.clipboard.writeText(text); alert('Location copied to clipboard'); } catch (e) { prompt('Copy:', text); } }
   });
   $('rename').addEventListener('click', async () => {
-    const d = devices.find((x) => x.id === deviceId); if (!d) return;
+    const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
     const name = prompt('New name for this tag', d.name); if (!name) return;
     await data.rename(d.id, name);
     refresh();

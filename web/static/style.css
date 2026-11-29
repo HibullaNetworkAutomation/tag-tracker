@@ -121,3 +121,10 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px c
   .panel-head { border-radius: 18px 18px 0 0; }
   .leaflet-bottom { bottom: 0; }
 }
+
+/* Per-tag emoji markers (All tags mode and latest position) */
+.tag-icon { background: transparent; border: none; }
+.tag-emoji { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.9); border: 2px solid #2563eb; font-size: 17px; line-height: 1; box-shadow: 0 1px 5px rgba(0,0,0,.4); }
+.tag-line { display: block; }
+.tag-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+button:disabled { opacity: .45; cursor: default; }
