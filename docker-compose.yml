@@ -18,8 +18,8 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
+    # NOTE: do not add `cap_drop: ALL` - the container runs as root and must be
+    # able to write to the ./data bind mount regardless of host dir ownership.
     logging:
       driver: json-file
       options:

@@ -243,8 +243,11 @@ na MacBooku i przenieś nowy plik przez SCP. Nic więcej nie trzeba zmieniać.
   `chmod 600`, nie kopiuj do repozytorium ani poza VPS bez szyfrowania.
 - Port 8000 jest związany tylko z `10.200.200.1` (wg0). Nie dodawaj reguł
   firewalla dla 8000 na interfejsie publicznym i nie wystawiaj przez reverse proxy.
-- `docker-compose.yml` ustawia `no-new-privileges`, `cap_drop: ALL`, `tmpfs /tmp`,
+- `docker-compose.yml` ustawia `no-new-privileges`, `tmpfs /tmp`,
   rotację logów (10 MB × 5) i healthcheck na `/health`.
+  Kontener działa jako root — nie dodawaj `cap_drop: ALL`, bo uniemożliwi
+  zapis do bind mountu `./data` (root bez CAP_DAC_OVERRIDE nie ominie
+  uprawnień katalogu na hoście).
 - Jeśli wg0 nie istnieje przy starcie Dockera, kontener nie wystartuje
   (bind do nieistniejącego adresu). `restart: unless-stopped` ponowi próbę;
   upewnij się, że WireGuard włącza się przed Dockerem (domyślnie tak jest).
