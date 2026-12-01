@@ -265,6 +265,13 @@
   }
 
   // ---------- history ----------
+  // Accuracy filter: keep readings at or below the selected limit (metres).
+  // Points without an accuracy value are always kept; 0 = show everything.
+  function keepPoint(p) {
+    const lim = Number($('accFilter').value);
+    return lim === 0 || p.accuracy == null || p.accuracy <= lim;
+  }
+
   async function loadHistoryAll(start, end) {
     points = [];
     renderStats();
@@ -273,7 +280,7 @@
     await Promise.all(devices.map(async (d) => {
       try {
         const res = await data.history(d.id, start, end);
-        const pts = (res.points || []).filter((p) => p.lat != null);
+        const pts = (res.points || []).filter((p) => p.lat != null && keepPoint(p));
         const color = d.color || '#2563eb';
         const lls = pts.map((p) => [p.lat, p.lon]);
         if (lls.length > 1) L.polyline(lls, { color, weight: 3, opacity: 0.75 }).addTo(layers.track);
@@ -309,7 +316,7 @@
     if (!deviceId) { points = []; renderStats(); return; }
     const [start, end] = currentRange();
     const res = await data.history(deviceId, start, end);
-    points = res.points.filter((p) => p.lat != null);
+    points = res.points.filter((p) => p.lat != null && keepPoint(p));
     const color = devices.find((d) => d.id === deviceId)?.color || '#2563eb';
     const lls = points.map((p) => [p.lat, p.lon]);
     if (lls.length > 1) L.polyline(lls, { color, weight: 3, opacity: 0.75 }).addTo(layers.track);
@@ -408,6 +415,7 @@
     renderLatest(); loadHistory().catch(alert);
   });
   $('showPoints').addEventListener('change', () => loadHistory().catch(alert));
+  $('accFilter').addEventListener('change', () => { store.set('accFilter', $('accFilter').value); loadHistory().catch(alert); });
   $('toggle').addEventListener('click', () => $('panel').classList.toggle('collapsed'));
   $('pollNow').addEventListener('click', async () => {
     try { await data.pollNow(); $('pollStatus').textContent = 'Checking Google for new locations…'; setTimeout(refresh, 15000); }
@@ -498,6 +506,8 @@
   }
   setInterval(() => { if ($('autoRefresh').checked && !document.hidden) refresh(); }, 60000);
 
+  const savedAcc = store.get('accFilter');
+  if (savedAcc !== null) $('accFilter').value = savedAcc;
   if (range.h === 'custom') range.h = '168';
   markRange();
   refresh();

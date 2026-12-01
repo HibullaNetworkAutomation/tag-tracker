@@ -61,6 +61,16 @@
     </div>
 
     <label class="check"><input type="checkbox" id="showPoints" checked> Show individual points</label>
+    <label class="field">Accuracy
+      <select id="accFilter">
+        <option value="0">Show all readings</option>
+        <option value="100">Only ≤ 100 m</option>
+        <option value="250">Only ≤ 250 m</option>
+        <option value="500">Only ≤ 500 m</option>
+        <option value="1000">Only ≤ 1 km</option>
+        <option value="5000">Only ≤ 5 km</option>
+      </select>
+    </label>
     <label class="check"><input type="checkbox" id="autoRefresh" checked> Auto-refresh every minute</label>
 
     <div class="row">
