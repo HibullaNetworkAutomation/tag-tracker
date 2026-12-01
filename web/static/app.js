@@ -15,7 +15,8 @@
       accAll: 'Show all readings', acc100: 'Only ≤ 100 m', acc250: 'Only ≤ 250 m',
       acc500: 'Only ≤ 500 m', acc1000: 'Only ≤ 1 km', acc5000: 'Only ≤ 5 km',
       autoRefresh: 'Auto-refresh every minute', checkNow: 'Check now',
-      renameTag: 'Rename tag', deleteTag: 'Delete tag', changeServer: 'Change server', signOut: 'Sign out',
+      renameTag: 'Rename tag', iconTag: 'Icon', iconCustomPh: 'or type any emoji…',
+      deleteTag: 'Delete tag', changeServer: 'Change server', signOut: 'Sign out',
       locateNow: '📍 Locate now', locating: '📍 Locating…', ring: '🔔 Ring', share: '↗ Share',
       statsLoc: 'locations', statsKm: 'km travelled', statsSpan: 'time span',
       statsAll: 'All tags', statsAllSub: 'stats are per-tag',
@@ -28,7 +29,8 @@
       ringing: 'Ringing the tag…', asking: 'Asking the tag for its current location…',
       copied: 'Location copied to clipboard', noShare: 'No location yet to share.',
       stale: '⚠ No update for over 24 h',
-      renamePrompt: 'New name for this tag', iconPrompt: 'Emoji icon for this tag (empty = automatic)',
+      renamePrompt: 'New name for this tag',
+      iconAuto: 'Auto',
       delConfirm: (n) => `Delete "${n}" and ALL of its stored location history?\n\nThis cannot be undone.`,
       invalidRange: 'Pick a valid date range.', copyPrompt: 'Copy:',
       freeAlert: 'Free: 1 tag, last 24h. For 2+ tags and unlimited-day history, contact the developer for a key.',
@@ -42,7 +44,8 @@
       accAll: 'Pokaż wszystkie odczyty', acc100: 'Tylko ≤ 100 m', acc250: 'Tylko ≤ 250 m',
       acc500: 'Tylko ≤ 500 m', acc1000: 'Tylko ≤ 1 km', acc5000: 'Tylko ≤ 5 km',
       autoRefresh: 'Auto-odświeżanie co minutę', checkNow: 'Sprawdź teraz',
-      renameTag: 'Zmień nazwę', deleteTag: 'Usuń tag', changeServer: 'Zmień serwer', signOut: 'Wyloguj',
+      renameTag: 'Zmień nazwę', iconTag: 'Ikona', iconCustomPh: 'lub wpisz dowolne emoji…',
+      deleteTag: 'Usuń tag', changeServer: 'Zmień serwer', signOut: 'Wyloguj',
       locateNow: '📍 Znajdź teraz', locating: '📍 Lokowanie…', ring: '🔔 Zadzwoń', share: '↗ Udostępnij',
       statsLoc: 'lokalizacji', statsKm: 'km przejechane', statsSpan: 'przedział czasu',
       statsAll: 'Wszystkie tagi', statsAllSub: 'statystyki są per-tag',
@@ -55,7 +58,8 @@
       ringing: 'Dzwonię do tagu…', asking: 'Pytam tag o aktualną lokalizację…',
       copied: 'Lokalizacja skopiowana do schowka', noShare: 'Brak lokalizacji do udostępnienia.',
       stale: '⚠ Brak odczytu od ponad 24 h',
-      renamePrompt: 'Nowa nazwa tego tagu', iconPrompt: 'Ikona emoji dla tagu (puste = automatyczna)',
+      renamePrompt: 'Nowa nazwa tego tagu',
+      iconAuto: 'Auto',
       delConfirm: (n) => `Usunąć „${n}” wraz z CAŁĄ zapisaną historią lokalizacji?\n\nOperacja jest nieodwracalna.`,
       invalidRange: 'Wybierz poprawny zakres dat.', copyPrompt: 'Kopiuj:',
       freeAlert: 'Darmowe: 1 tag, ostatnie 24h. Aby odblokować 2+ tagi i pełną historię, skontaktuj się z autorem.',
@@ -69,6 +73,7 @@
   };
   function applyI18n() {
     document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
     const lb = $('lang'); if (lb) lb.textContent = lang === 'en' ? '🇵🇱' : '🇬🇧';
   }
   $('lang').addEventListener('click', () => {
@@ -273,7 +278,7 @@
   // Buttons that act on a single tag are disabled while "All tags" is selected.
   function syncModeUI() {
     const all = deviceId === ALL;
-    ['locate', 'ring', 'share', 'rename', 'del', 'csv', 'gpx'].forEach((id) => {
+    ['locate', 'ring', 'share', 'rename', 'iconBtn', 'del', 'csv', 'gpx'].forEach((id) => {
       const el = $(id); if (el) el.disabled = all;
     });
   }
@@ -535,11 +540,40 @@
   $('rename').addEventListener('click', async () => {
     const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
     const name = prompt(t('renamePrompt'), d.name); if (!name) return;
-    const iconAns = prompt(t('iconPrompt'), d.icon || '');
-    // icon === null (cancelled) -> keep current icon; '' -> back to automatic
-    await data.rename(d.id, name, iconAns === null ? undefined : iconAns);
+    await data.rename(d.id, name);
     refresh();
   });
+
+  // ---------- icon picker ----------
+  const ICON_CHOICES = ['🚗', '🔑', '📱', '🚲', '🏍️', '🚐', '🚌', '🚂', '✈️', '⛵', '🚁', '🛵',
+    '🐕', '🐈', '🐈‍⬛', '🐕‍🦺', '🎒', '💼', '🧳', '👛', '⌚', '🕶️', '📷', '🎧', '🔊',
+    '🧸', '🍼', '👶', '💊', '🧰', '🔧', '📦', '🗝️', '🪪', '💳', '🖥️', '💻', '📺', '🎮', '📚', '✏️'];
+  function openIconPicker() {
+    const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
+    const grid = $('iconGrid');
+    grid.innerHTML = '';
+    const mk = (emoji, title) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'icon-choice' + (d.icon === emoji ? ' sel' : '');
+      b.textContent = emoji || '✖'; b.title = title || '';
+      b.addEventListener('click', () => saveIcon(emoji));
+      grid.appendChild(b);
+    };
+    mk('', t('iconAuto'));
+    ICON_CHOICES.forEach((e) => mk(e));
+    $('iconCustom').value = d.icon && !ICON_CHOICES.includes(d.icon) ? d.icon : '';
+    $('iconPicker').hidden = false;
+  }
+  async function saveIcon(emoji) {
+    const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
+    $('iconPicker').hidden = true;
+    try { await data.rename(d.id, d.name, emoji); refresh(); }
+    catch (e) { alert(e.message); }
+  }
+  $('iconBtn').addEventListener('click', openIconPicker);
+  $('iconClose').addEventListener('click', () => { $('iconPicker').hidden = true; });
+  $('iconCustom').addEventListener('change', (e) => { if (e.target.value.trim()) saveIcon(e.target.value.trim()); });
+  $('iconPicker').addEventListener('click', (e) => { if (e.target === $('iconPicker')) $('iconPicker').hidden = true; });
   $('del').addEventListener('click', async () => {
     const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
     if (!confirm(t('delConfirm')(d.name))) return;

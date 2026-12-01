@@ -131,3 +131,14 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* Stale-data warning (no report for >24h) */
 .warn { color: #d97706; font-weight: 600; }
+
+/* Icon picker overlay */
+.icon-picker { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.icon-picker[hidden] { display: none; }
+.icon-picker-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm); max-width: 340px; width: calc(100% - 40px); }
+.icon-picker-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: 10px; }
+.icon-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.icon-choice { font-size: 22px; padding: 6px 0; border-radius: 10px; border: 1px solid var(--border); background: var(--chip); cursor: pointer; }
+.icon-choice:hover { background: var(--accent); color: #fff; }
+.icon-choice.sel { outline: 2px solid var(--accent); }
+.icon-custom { width: 100%; margin-top: 10px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--chip); color: var(--text); font-size: 16px; text-align: center; }

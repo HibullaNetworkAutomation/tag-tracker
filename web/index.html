@@ -81,12 +81,21 @@
     <div class="muted small" id="pollStatus"></div>
     <div class="row foot">
       <button id="rename" class="link" data-i18n="renameTag">Rename tag</button>
+      <button id="iconBtn" class="link" data-i18n="iconTag">Icon</button>
       <button id="del" class="link" data-i18n="deleteTag">Delete tag</button>
       <button id="server" class="link" hidden data-i18n="changeServer">Change server</button>
       <button id="logout" class="link" data-i18n="signOut">Sign out</button>
     </div>
   </div>
 </aside>
+
+<div id="iconPicker" class="icon-picker" hidden>
+  <div class="icon-picker-card">
+    <div class="icon-picker-head"><span data-i18n="iconTag">Icon</span><button id="iconClose" class="icon">✕</button></div>
+    <div id="iconGrid" class="icon-grid"></div>
+    <input id="iconCustom" class="icon-custom" maxlength="4" data-i18n-ph="iconCustomPh" placeholder="or type any emoji…">
+  </div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="static/app.js"></script>
