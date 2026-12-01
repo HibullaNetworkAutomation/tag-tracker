@@ -128,3 +128,6 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px c
 .tag-line { display: block; }
 .tag-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
 button:disabled { opacity: .45; cursor: default; }
+
+/* Stale-data warning (no report for >24h) */
+.warn { color: #d97706; font-weight: 600; }

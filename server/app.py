@@ -116,11 +116,12 @@ def set_guard(body: dict, user: str = Depends(require_user)):
 class DeviceEdit(BaseModel):
     name: str
     color: str | None = None
+    icon: str | None = None
 
 
 @app.put("/api/devices/{device_id}")
 def edit_device(device_id: str, body: DeviceEdit, user: str = Depends(require_user)):
-    db.rename_device(device_id, body.name.strip() or "Tag", body.color)
+    db.rename_device(device_id, body.name.strip() or "Tag", body.color, body.icon)
     return {"ok": True}
 
 

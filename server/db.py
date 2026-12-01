@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS devices (
     id TEXT PRIMARY KEY,          -- Google canonic device id
     name TEXT NOT NULL,
     color TEXT,
+    icon TEXT,                    -- custom emoji icon (NULL/'' = auto)
     last_polled_at INTEGER,
     last_error TEXT
 );
@@ -60,6 +61,10 @@ def init():
     with connect() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        # Lightweight migrations for columns added after the initial schema.
+        cols = {r[1] for r in c.execute("PRAGMA table_info(devices)")}
+        if "icon" not in cols:
+            c.execute("ALTER TABLE devices ADD COLUMN icon TEXT")
 
 
 # ---------- users ----------
@@ -172,9 +177,10 @@ def get_devices():
     return [dict(r) for r in rows]
 
 
-def rename_device(device_id: str, name: str, color: str | None):
+def rename_device(device_id: str, name: str, color: str | None, icon: str | None = None):
     with connect() as c:
-        c.execute("UPDATE devices SET name=?, color=COALESCE(?, color) WHERE id=?", (name, color, device_id))
+        c.execute("UPDATE devices SET name=?, color=COALESCE(?, color), icon=COALESCE(?, icon) WHERE id=?",
+                  (name, color, icon, device_id))
 
 
 CSV_HEADER = ["tag_id", "tag", "time_local", "unix", "lat", "lon", "altitude", "accuracy_m", "own_report", "place"]

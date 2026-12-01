@@ -11,15 +11,33 @@
 <body class="login-body">
 <form class="login-card" id="f">
   <div class="brand"><span class="dot"></span> Tag Tracker</div>
-  <p class="muted">Sign in to see your tag's travel history.</p>
-  <label>Username<input name="username" autocomplete="username" required autofocus></label>
-  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-  <button type="submit" class="primary">Sign in</button>
+  <button type="button" class="link" id="lang" style="align-self:flex-end;margin-bottom:6px">🌐</button>
+  <p class="muted" data-i18n="sub">Sign in to see your tag's travel history.</p>
+  <label><span data-i18n="user">Username</span><input name="username" autocomplete="username" required autofocus></label>
+  <label><span data-i18n="pass">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit" class="primary" data-i18n="signin">Sign in</button>
   <p class="error" id="err"></p>
-  <button type="button" class="link" id="server" hidden onclick="TagTrackerApp.changeServer()">Change server</button>
-  <p class="muted small" style="text-align:center;margin:4px 0 0">Not affiliated with Google. Independent, open-source. For tracking your own property.</p>
+  <button type="button" class="link" id="server" hidden onclick="TagTrackerApp.changeServer()" data-i18n="changeServer">Change server</button>
+  <p class="muted small" style="text-align:center;margin:4px 0 0" data-i18n="foot">Not affiliated with Google. Independent, open-source. For tracking your own property.</p>
 </form>
 <script>
+const L = {
+  en: {sub:"Sign in to see your tag's travel history.", user:'Username', pass:'Password', signin:'Sign in', changeServer:'Change server', foot:'Not affiliated with Google. Independent, open-source. For tracking your own property.', failed:'Sign in failed'},
+  pl: {sub:'Zaloguj się, aby zobaczyć historię podróży tagu.', user:'Nazwa użytkownika', pass:'Hasło', signin:'Zaloguj się', changeServer:'Zmień serwer', foot:'Niezależny projekt open-source, bez powiązań z Google. Do śledzenia własnych rzeczy.', failed:'Logowanie nie powiodło się'},
+};
+let lang = 'en';
+try { lang = localStorage.getItem('lang') || 'en'; } catch(e) {}
+const tt = (k) => L[lang]?.[k] ?? L.en[k] ?? k;
+function applyLang() {
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = tt(el.dataset.i18n));
+  document.getElementById('lang').textContent = lang === 'en' ? '🇵🇱' : '🇬🇧';
+}
+document.getElementById('lang').addEventListener('click', () => {
+  lang = lang === 'en' ? 'pl' : 'en';
+  try { localStorage.setItem('lang', lang); } catch(e) {}
+  applyLang();
+});
+applyLang();
 if (window.TagTrackerApp) document.getElementById('server').hidden = false;
 document.getElementById('f').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -30,7 +48,7 @@ document.getElementById('f').addEventListener('submit', async (e) => {
     body: JSON.stringify({username: fd.get('username'), password: fd.get('password')})
   });
   if (r.ok) location.href = '/';
-  else err.textContent = (await r.json().catch(() => ({}))).detail || 'Sign in failed';
+  else err.textContent = (await r.json().catch(() => ({}))).detail || tt('failed');
 });
 </script>
 </body>
