@@ -31,6 +31,15 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Tag Tracker", docs_url=None, redoc_url=None, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def no_cache_ui(request: Request, call_next):
+    # Always revalidate UI assets so deploys show up without manual cache clearing.
+    resp = await call_next(request)
+    if request.url.path.startswith("/static") or request.url.path in ("/", "/login"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
