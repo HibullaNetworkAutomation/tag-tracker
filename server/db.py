@@ -127,6 +127,13 @@ def upsert_device(device_id: str, name: str):
         )
 
 
+def delete_device(device_id: str) -> bool:
+    """Removes a tracker and all of its stored location history."""
+    with connect() as c:
+        c.execute("DELETE FROM locations WHERE device_id=?", (device_id,))
+        return c.execute("DELETE FROM devices WHERE id=?", (device_id,)).rowcount > 0
+
+
 def mark_polled(device_id: str, error: str | None):
     with connect() as c:
         c.execute(

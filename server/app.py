@@ -124,6 +124,13 @@ def edit_device(device_id: str, body: DeviceEdit, user: str = Depends(require_us
     return {"ok": True}
 
 
+@app.delete("/api/devices/{device_id}")
+def delete_device(device_id: str, user: str = Depends(require_user)):
+    if not db.delete_device(device_id):
+        raise HTTPException(404, "No such device")
+    return {"ok": True}
+
+
 @app.post("/api/poll-now")
 def poll_now(user: str = Depends(require_user)):
     if not POLLING_ENABLED:

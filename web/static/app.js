@@ -96,6 +96,7 @@
     rename: (id, name) => NATIVE ? NATIVE.rename(id, name)
       : api(`/api/devices/${encodeURIComponent(id)}`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }),
+    del: (id) => api(`/api/devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   };
 
   const fmt = (ts) => new Date(ts * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
@@ -208,7 +209,7 @@
   // Buttons that act on a single tag are disabled while "All tags" is selected.
   function syncModeUI() {
     const all = deviceId === ALL;
-    ['locate', 'ring', 'share', 'rename', 'csv', 'gpx'].forEach((id) => {
+    ['locate', 'ring', 'share', 'rename', 'del', 'csv', 'gpx'].forEach((id) => {
       const el = $(id); if (el) el.disabled = all;
     });
   }
@@ -470,6 +471,15 @@
     const name = prompt('New name for this tag', d.name); if (!name) return;
     await data.rename(d.id, name);
     refresh();
+  });
+  $('del').addEventListener('click', async () => {
+    const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
+    if (!confirm(`Delete "${d.name}" and ALL of its stored location history?\n\nThis cannot be undone.`)) return;
+    try {
+      await data.del(d.id);
+      deviceId = null;
+      refresh();
+    } catch (e) { alert(e.message); }
   });
   if (window.TagTrackerApp) {
     $('server').hidden = false;
