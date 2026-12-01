@@ -549,8 +549,9 @@
     '🐕', '🐈', '🐈‍⬛', '🐕‍🦺', '🎒', '💼', '🧳', '👛', '⌚', '🕶️', '📷', '🎧', '🔊',
     '🧸', '🍼', '👶', '💊', '🧰', '🔧', '📦', '🗝️', '🪪', '💳', '🖥️', '💻', '📺', '🎮', '📚', '✏️'];
   function openIconPicker() {
-    const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
     const grid = $('iconGrid');
+    const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId);
+    if (!grid || !d) return;
     grid.innerHTML = '';
     const mk = (emoji, title) => {
       const b = document.createElement('button');
@@ -570,10 +571,13 @@
     try { await data.rename(d.id, d.name, emoji); refresh(); }
     catch (e) { alert(e.message); }
   }
-  $('iconBtn').addEventListener('click', openIconPicker);
-  $('iconClose').addEventListener('click', () => { $('iconPicker').hidden = true; });
-  $('iconCustom').addEventListener('change', (e) => { if (e.target.value.trim()) saveIcon(e.target.value.trim()); });
-  $('iconPicker').addEventListener('click', (e) => { if (e.target === $('iconPicker')) $('iconPicker').hidden = true; });
+  const iconPickerEl = $('iconPicker');
+  if (iconPickerEl) {
+    $('iconBtn').addEventListener('click', openIconPicker);
+    $('iconClose').addEventListener('click', () => { iconPickerEl.hidden = true; });
+    $('iconCustom').addEventListener('change', (e) => { if (e.target.value.trim()) saveIcon(e.target.value.trim()); });
+    iconPickerEl.addEventListener('click', (e) => { if (e.target === iconPickerEl) iconPickerEl.hidden = true; });
+  }
   $('del').addEventListener('click', async () => {
     const d = deviceId === ALL ? null : devices.find((x) => x.id === deviceId); if (!d) return;
     if (!confirm(t('delConfirm')(d.name))) return;
